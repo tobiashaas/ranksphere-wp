@@ -4,7 +4,7 @@ Tags: seo, content, ai visibility, drafts, search console
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.0-alpha.9
+Stable tag: 1.0.0-alpha.10
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ No. Texts arrive as drafts. Publishing is always done by a person in WordPress.
 Yoast SEO, Rank Math, SEOPress, All in One SEO, The SEO Framework and Slim SEO. Without an SEO plugin, RankSphere outputs title and description itself.
 
 == Changelog ==
+
+= 1.0.0-alpha.10 =
+* New: report changed pages via IndexNow. Off until an administrator turns it on under RankSphere → Settings. When a public page is published, updated, moved, trashed or deleted, its address goes to Bing and the other search engines taking part in IndexNow – a minute later, in one request. If another plugin already sends IndexNow (Rank Math, SEOPress, Yoast SEO Premium, All in One SEO's add-on, IndexNow by Microsoft), RankSphere sends nothing.
 
 = 1.0.0-alpha.9 =
 * The RankSphere box in the editor shows how AI cites the page: in how many AI answers of RankSphere's latest AI measurement, by which models (e.g. ChatGPT, Google AI Overview) and for which questions. Needs no extra request – it shows nothing until RankSphere has measured.
