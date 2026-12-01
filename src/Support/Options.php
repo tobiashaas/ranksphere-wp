@@ -26,12 +26,21 @@ final class Options {
 	/** Release channel for updates from RankSphere: stable, rc, beta or alpha. */
 	public const UPDATE_CHANNEL = 'ranksphere_update_channel';
 
+	/** IndexNow: on or off and the site's key. */
+	public const INDEXNOW = 'ranksphere_indexnow';
+
+	/** IndexNow: addresses waiting to be sent. */
+	public const INDEXNOW_QUEUE = 'ranksphere_indexnow_queue';
+
+	/** IndexNow: when the last addresses were sent and how it went. */
+	public const INDEXNOW_LAST = 'ranksphere_indexnow_last';
+
 	/**
 	 * All options, for uninstall.
 	 *
 	 * @return list<string>
 	 */
 	public static function all(): array {
-		return array( self::VERSION, self::CONNECTION, self::DISCONNECTED, self::UPDATE_CHANNEL );
+		return array( self::VERSION, self::CONNECTION, self::DISCONNECTED, self::UPDATE_CHANNEL, self::INDEXNOW, self::INDEXNOW_QUEUE, self::INDEXNOW_LAST );
 	}
 }

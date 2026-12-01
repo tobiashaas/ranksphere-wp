@@ -28,6 +28,13 @@ Builds downloaded from ranksphere.cloud (not from WordPress.org) check rankspher
 * Terms of use: https://ranksphere.cloud/nutzungsbedingungen
 * Privacy policy: https://ranksphere.cloud/datenschutz
 
+= IndexNow =
+
+Off until an administrator turns it on under RankSphere → Settings, independent of the connection to RankSphere. Then, when a public page is published, updated, moved, trashed or deleted, the site sends its address – together with the site's host name and a random key that the site serves at /{key}.txt – to api.indexnow.org, which passes it on to the search engines taking part in IndexNow (among them Microsoft Bing, Yandex, Seznam, Naver and Yep). Nothing else is sent, in particular no content and no data about visitors. If another plugin already sends IndexNow (Rank Math, SEOPress, Yoast SEO Premium, All in One SEO's IndexNow add-on or IndexNow by Microsoft), this plugin sends nothing.
+
+* IndexNow terms: https://www.indexnow.org/terms
+* Microsoft privacy statement (operator of api.indexnow.org): https://privacy.microsoft.com/privacystatement
+
 = Credits =
 
 Icons from Lucide (https://lucide.dev), ISC licence.
