@@ -4,7 +4,7 @@ Tags: seo, content, ai visibility, drafts, search console
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.0-alpha.8
+Stable tag: 1.0.0-alpha.9
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,6 +52,9 @@ No. Texts arrive as drafts. Publishing is always done by a person in WordPress.
 Yoast SEO, Rank Math, SEOPress, All in One SEO, The SEO Framework and Slim SEO. Without an SEO plugin, RankSphere outputs title and description itself.
 
 == Changelog ==
+
+= 1.0.0-alpha.9 =
+* The RankSphere box in the editor shows how AI cites the page: in how many AI answers of RankSphere's latest AI measurement, by which models (e.g. ChatGPT, Google AI Overview) and for which questions. Needs no extra request – it shows nothing until RankSphere has measured.
 
 = 1.0.0-alpha.8 =
 * Safer rewrites: a rewrite draft always stays a draft (published it would be a second page), it can only be taken over once its placeholders are filled in, and a page that is already live is never taken offline by the placeholder lock.
