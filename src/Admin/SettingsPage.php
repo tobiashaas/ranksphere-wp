@@ -12,13 +12,14 @@ namespace RankSphere\Admin;
 use RankSphere\Connection\Connection;
 use RankSphere\Connection\ConnectionStore;
 use RankSphere\Connection\Disconnector;
+use RankSphere\IndexNow\IndexNow;
 use RankSphere\Seo\SeoPlugins;
 use RankSphere\Support\App;
 use RankSphere\Updates\Channel;
 use RankSphere\Updates\Updater;
 
 /**
- * RankSphere → Settings (administrators): connect, see the connection, disconnect, update channel.
+ * RankSphere → Settings (administrators): connect, see the connection, disconnect, IndexNow, update channel.
  * The overview for everyone who writes is OverviewPage.
  */
 final class SettingsPage {
@@ -34,6 +35,9 @@ final class SettingsPage {
 	/** The admin-post action (and nonce action) that changes the update channel. */
 	public const CHANNEL_ACTION = 'ranksphere_update_channel';
 
+	/** The admin-post action (and nonce action) that turns IndexNow on or off. */
+	public const INDEXNOW_ACTION = 'ranksphere_indexnow';
+
 	/**
 	 * Takes the connection store.
 	 *
@@ -48,6 +52,7 @@ final class SettingsPage {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_post_' . self::DISCONNECT_ACTION, array( $this, 'handle_disconnect' ) );
 		add_action( 'admin_post_' . self::CHANNEL_ACTION, array( $this, 'handle_channel' ) );
+		add_action( 'admin_post_' . self::INDEXNOW_ACTION, array( $this, 'handle_indexnow' ) );
 	}
 
 	/**
@@ -98,6 +103,22 @@ final class SettingsPage {
 	}
 
 	/**
+	 * "IndexNow" (admin-post.php): nonce and capability, then back to the page.
+	 */
+	public function handle_indexnow(): void {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			wp_die( esc_html__( 'You are not allowed to manage RankSphere.', 'ranksphere' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( self::INDEXNOW_ACTION );
+
+		IndexNow::set_enabled( isset( $_POST['indexnow'] ) && '1' === $_POST['indexnow'] );
+
+		wp_safe_redirect( admin_url( 'admin.php?page=' . self::SLUG ) );
+		exit;
+	}
+
+	/**
 	 * Renders the page.
 	 */
 	public function render(): void {
@@ -115,6 +136,8 @@ final class SettingsPage {
 			} else {
 				$this->render_connected( $connection );
 			}
+
+			$this->render_indexnow();
 
 			if ( is_readable( dirname( __DIR__ ) . '/Updates/Updater.php' ) && current_user_can( 'update_plugins' ) ) {
 				$this->render_updates();
@@ -189,6 +212,79 @@ final class SettingsPage {
 			<?php submit_button( __( 'Disconnect', 'ranksphere' ), 'secondary', 'submit', false ); ?>
 		</form>
 		<?php
+	}
+
+	/**
+	 * IndexNow: off until turned on here; says when another plugin does it already and how the
+	 * last submission went.
+	 */
+	private function render_indexnow(): void {
+		$status = IndexNow::status();
+		$last   = $status['last'];
+		?>
+		<h2><?php esc_html_e( 'Report changed pages (IndexNow)', 'ranksphere' ); ?></h2>
+		<p><?php esc_html_e( 'When you publish, update or delete a page, the site tells Bing and other search engines that support IndexNow, so they look at it within hours instead of weeks. Bing also feeds Microsoft Copilot and the web search of ChatGPT. Google does not take part.', 'ranksphere' ); ?></p>
+		<p><?php esc_html_e( 'Only the addresses of changed public pages are sent to api.indexnow.org – no content and nothing about visitors.', 'ranksphere' ); ?></p>
+		<?php if ( null !== $status['handled_by'] ) : ?>
+			<div class="notice notice-info inline"><p>
+				<?php
+				/* translators: %s: name of another plugin, e.g. "Rank Math". */
+				echo esc_html( sprintf( __( '%s already reports changed pages via IndexNow. RankSphere does not send them a second time.', 'ranksphere' ), $status['handled_by'] ) );
+				?>
+			</p></div>
+		<?php endif; ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="<?php echo esc_attr( self::INDEXNOW_ACTION ); ?>">
+			<?php wp_nonce_field( self::INDEXNOW_ACTION ); ?>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'IndexNow', 'ranksphere' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="indexnow" value="1" <?php checked( $status['enabled'] ); ?>>
+							<?php esc_html_e( 'Report changed pages to search engines', 'ranksphere' ); ?>
+						</label>
+						<?php if ( $status['enabled'] && null === $status['handled_by'] ) : ?>
+							<p class="description">
+								<?php
+								if ( null === $last ) {
+									esc_html_e( 'Nothing sent yet – the next change to a public page is reported within a few minutes.', 'ranksphere' );
+								} elseif ( $last['ok'] ) {
+									/* translators: 1: number of addresses, 2: date and time. */
+									echo esc_html( sprintf( _n( 'Last report: %1$d address on %2$s.', 'Last report: %1$d addresses on %2$s.', $last['urls'], 'ranksphere' ), $last['urls'], $this->date_time( $last['at'] ) ) );
+								} else {
+									/* translators: 1: date and time, 2: HTTP status code (0 = no answer). */
+									echo esc_html( sprintf( __( 'The last report on %1$s failed (answer %2$d). The site tries again with the next change.', 'ranksphere' ), $this->date_time( $last['at'] ), $last['status'] ) );
+								}
+								?>
+							</p>
+							<p class="description">
+								<?php esc_html_e( 'Key file (proves the site is yours):', 'ranksphere' ); ?>
+								<a href="<?php echo esc_url( IndexNow::key_url() ); ?>"><?php echo esc_html( IndexNow::key_url() ); ?></a>
+							</p>
+						<?php endif; ?>
+					</td>
+				</tr>
+			</table>
+			<?php submit_button( __( 'Save', 'ranksphere' ), 'secondary', 'submit', false ); ?>
+		</form>
+		<?php
+	}
+
+	/**
+	 * A point in time (ISO 8601) in the site's date and time format.
+	 *
+	 * @param string $iso The time.
+	 */
+	private function date_time( string $iso ): string {
+		$date = get_option( 'date_format' );
+		$time = get_option( 'time_format' );
+		$at   = strtotime( $iso );
+
+		return (string) wp_date(
+			( is_string( $date ) && '' !== $date ? $date : 'Y-m-d' ) . ' ' . ( is_string( $time ) && '' !== $time ? $time : 'H:i' ),
+			false !== $at ? $at : null
+		);
 	}
 
 	/**

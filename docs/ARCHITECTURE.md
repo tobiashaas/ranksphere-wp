@@ -36,6 +36,7 @@ src/
   Content/                Entwürfe anlegen/aktualisieren, Platzhalter-Sperre
   History/                Änderungsprotokoll + Rückgängig
   Crawlers/               Zählung der KI-Crawler (eigene Tabelle, täglich an RankSphere)
+  IndexNow/               geänderte Seiten an Bing & Co. melden (Schlüsseldatei, Warteschlange, WP-Cron)
   Admin/                  Übersicht, Einstellungen, Dashboard-Widget, Box im Editor
   Insights/               Daten aus RankSphere holen, cachen, typgeprüft lesen
   Abilities/              eigene Abilities (WordPress 6.9+), damit auch KI-Agenten/MCP sie nutzen können
@@ -154,6 +155,25 @@ Gezählt wird je Tag, Crawler und Pfad in einer eigenen Tabelle – **keine IP, 
 Personenbezogenes**. WP-Cron schickt die Summen täglich an RankSphere und löscht alte Zeilen. Grenzen (in der
 Oberfläche erklärt): Seiten aus einem Seiten-Cache/CDN erreichen PHP nicht; User-Agents lassen sich fälschen
 (Prüfung über veröffentlichte IP-Bereiche als spätere Ausbaustufe).
+
+## IndexNow
+
+Meldet geänderte öffentliche Seiten an `api.indexnow.org` (Bing, Yandex, Seznam, Naver, Yep …; Bing beliefert auch
+Copilot und die Websuche von ChatGPT, Google macht nicht mit). **Aus, bis ein Administrator es unter Einstellungen
+einschaltet** – unabhängig von der Verbindung zu RankSphere. Dann:
+
+- Schlüssel (32 Hex-Zeichen) entsteht beim ersten Einschalten und bleibt; `/{key}.txt` liefert ihn per `parse_request`
+  (kein Rewrite, keine Datei im Webroot).
+- Veröffentlichen, Ändern (auch die alte Adresse, wenn sich der Slug ändert), Papierkorb und Löschen stellen die Adresse
+  in eine Warteschlange (Option, max. 1000, ohne Dubletten) – nur veröffentlichte Beiträge öffentlicher Typen, ohne
+  Passwortschutz, nicht während eines Imports, nur Adressen auf dem Host der Website (sonst lehnt IndexNow alles ab).
+- Ein einzelnes WP-Cron-Ereignis eine Minute später schickt die Warteschlange in **einer** Anfrage. 429/5xx/keine
+  Antwort: bis zu 3 Versuche im Abstand von 10 Minuten; 400/403/422 (Schlüssel oder Adressen falsch) nicht wiederholen.
+- Sendet schon ein anderes Plugin IndexNow (`OtherPlugins`: Rank Math-Modul „Instant Indexing“, SEOPress „Instant
+  Indexing“ mit automatischem Senden, Yoast SEO Premium, AIOSEO-Add-on, IndexNow von Microsoft), schweigt dieses –
+  gelesen aus deren Schaltern, nicht nur, ob sie installiert sind. Zwei Schlüssel für dieselbe Website wären erlaubt,
+  aber jede Änderung käme doppelt.
+- Letzte Meldung (Zeit, Anzahl, Status) steht in den Einstellungen und im `GET /status` (`indexnow`).
 
 ## Abilities
 

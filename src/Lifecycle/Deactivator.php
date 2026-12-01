@@ -15,7 +15,7 @@ namespace RankSphere\Lifecycle;
 final class Deactivator {
 
 	/** Cron hooks the plugin schedules. */
-	public const CRON_HOOKS = array( 'ranksphere_sync' );
+	public const CRON_HOOKS = array( 'ranksphere_sync', \RankSphere\IndexNow\IndexNow::CRON_HOOK );
 
 	/**
 	 * Hooked via register_deactivation_hook().

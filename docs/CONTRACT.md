@@ -50,8 +50,16 @@ im REST-Index (`GET /wp-json/` bzw. `/?rest_route=/`: Namespace `ranksphere/v1`;
 { "connected": true, "project_id": "01J…", "plugin_version": "0.2.0", "wp_version": "7.0", "php_version": "8.3",
   "seo_plugin": { "slug": "wordpress-seo", "name": "Yoast SEO", "version": "28.6" },
   "abilities": true, "site_url": "https://example.com",
-  "post_types": [ { "name": "post", "label": "Beitrag" }, { "name": "leistungen", "label": "Leistung" } ] }
+  "post_types": [ { "name": "post", "label": "Beitrag" }, { "name": "leistungen", "label": "Leistung" } ],
+  "indexnow": { "enabled": true, "handled_by": null,
+    "last": { "at": "2026-12-01T09:14:03+00:00", "urls": 3, "ok": true, "status": 202 } } }
 ```
+
+`indexnow` (ab 1.0.0-alpha.10): ob die Website geänderte Seiten per IndexNow an Bing & Co. meldet. `enabled` = ein
+Administrator hat es in den Einstellungen des Plugins eingeschaltet (Standard aus); `handled_by` = Name eines anderen
+Plugins, das IndexNow schon sendet (Rank Math, SEOPress, Yoast SEO Premium, All in One SEO, IndexNow) – dann sendet
+RankSphere' Plugin nicht, auch wenn `enabled`; `last` = letzte Meldung (`status` 0 = keine Antwort), sonst `null`.
+RankSphere kann es nur anzeigen, nicht schalten. Fehlt das Feld, ist das Plugin älter.
 
 ### `POST /connection` · `DELETE /connection` (M1)
 

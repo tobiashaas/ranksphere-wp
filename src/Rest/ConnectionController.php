@@ -13,6 +13,7 @@ use RankSphere\Content\Texts;
 use RankSphere\Connection\Connection;
 use RankSphere\Connection\ConnectionStore;
 use RankSphere\Connection\Disconnector;
+use RankSphere\IndexNow\IndexNow;
 use RankSphere\Security\RequestVerifier;
 use RankSphere\Seo\SeoPlugins;
 use WP_Error;
@@ -228,6 +229,7 @@ final class ConnectionController {
 			'abilities'      => function_exists( 'wp_register_ability' ),
 			'site_url'       => home_url( '/' ),
 			'post_types'     => self::post_types(),
+			'indexnow'       => IndexNow::status(),
 		);
 	}
 

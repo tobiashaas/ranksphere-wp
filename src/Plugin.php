@@ -18,6 +18,7 @@ use RankSphere\Admin\TextsPage;
 use RankSphere\Connection\Revocation;
 use RankSphere\Lifecycle\Upgrader;
 use RankSphere\Content\PlaceholderLock;
+use RankSphere\IndexNow\IndexNow;
 use RankSphere\Rest\ConnectionController;
 use RankSphere\Rest\ContentController;
 use RankSphere\Seo\NativeOutput;
@@ -43,6 +44,8 @@ final class Plugin {
 		// Its REST route answers outside the admin too; box and script only hook admin actions.
 		( new PageBox() )->register();
 		( new ApplyRevision() )->register();
+		// Serves the key file on the front end and notices changes wherever posts are saved.
+		( new IndexNow() )->register();
 
 		// Builds from RankSphere update themselves; the WordPress.org build has no Updates directory.
 		if ( is_readable( __DIR__ . '/Updates/Updater.php' ) ) {
