@@ -51,6 +51,8 @@ im REST-Index (`GET /wp-json/` bzw. `/?rest_route=/`: Namespace `ranksphere/v1`;
   "seo_plugin": { "slug": "wordpress-seo", "name": "Yoast SEO", "version": "28.6" },
   "abilities": true, "site_url": "https://example.com",
   "post_types": [ { "name": "post", "label": "Beitrag" }, { "name": "leistungen", "label": "Leistung" } ],
+  "taxonomies": [ { "name": "category", "label": "Kategorie", "hierarchical": true, "post_types": ["post"],
+    "terms": [ { "id": 3, "name": "Ratgeber", "parent": 0 } ] } ],
   "indexnow": { "enabled": true, "handled_by": null,
     "last": { "at": "2026-12-01T09:14:03+00:00", "urls": 3, "ok": true, "status": 202 } } }
 ```
@@ -60,6 +62,13 @@ Administrator hat es in den Einstellungen des Plugins eingeschaltet (Standard au
 Plugins, das IndexNow schon sendet (Rank Math, SEOPress, Yoast SEO Premium, All in One SEO, IndexNow) – dann sendet
 RankSphere' Plugin nicht, auch wenn `enabled`; `last` = letzte Meldung (`status` 0 = keine Antwort), sonst `null`.
 RankSphere kann es nur anzeigen, nicht schalten. Fehlt das Feld, ist das Plugin älter.
+
+`taxonomies` (ab 1.0.0-alpha.11): worunter ein Text abgelegt werden kann. Nur öffentliche Taxonomien mit
+Verwaltungsseite, die zu einem Typ aus `post_types` gehören und deren Begriffe der Benutzer von RankSphere zuweisen darf
+(`assign_terms`); `post_format` nie, eine Taxonomie ohne Begriffe fehlt. Höchstens 10 Taxonomien (hierarchische zuerst) mit
+je 200 Begriffen (meistbenutzte zuerst); `parent` = 0 ohne übergeordneten Begriff und kann bei mehr als 200 Begriffen auf
+einen nicht gelisteten zeigen. Namen sind Klartext. Leere Liste = die Website hat nichts zum Ablegen; fehlt das Feld, ist
+das Plugin älter.
 
 ### `POST /connection` · `DELETE /connection` (M1)
 
@@ -118,6 +127,7 @@ Recht `edit_post` für diesen Beitrag. `GET` liefert die Felder dieses Beitrags 
 ```json
 { "ranksphere_id": "text-123", "post_type": "page", "title": "…", "slug": "…",
   "content": "<!-- wp:heading -->…<!-- /wp:heading -->", "excerpt": "…",
+  "terms": { "category": [3], "post_tag": [12, 14] },
   "seo": { "title": "…", "description": "…", "focus_keywords": ["…"] } }
 ```
 
@@ -128,12 +138,19 @@ Recht `edit_post` für diesen Beitrag. `GET` liefert die Felder dieses Beitrags 
 - Inhalt (Block-Markup) mit `wp_kses_post()` gefiltert. SEO-Felder wie bei `PUT /posts/{id}/seo`.
 - Antwort `201` (neu) bzw. `200` (aktualisiert): Felder wie `/lookup` plus `"created": true|false`.
 - **Platzhalter-Sperre:** Enthält ein Entwurf von RankSphere noch `[[…]]` (fehlende Angaben), setzt das Plugin
-  „Veröffentlichen“/„Planen“ zurück auf Entwurf und erklärt das im Editor. Kategorien/Schlagwörter folgen.
+  „Veröffentlichen“/„Planen“ zurück auf Entwurf und erklärt das im Editor.
+- **Ablage nur beim Anlegen:** `slug` und `terms` gelten beim ersten Senden. Beim erneuten Senden bleiben Adresse,
+  Kategorien und Autor, wie sie in WordPress stehen (Titel, Inhalt und gesendete SEO-Felder werden ersetzt); `excerpt` füllt
+  dann nur einen leeren Auszug. Der Slug steht unverändert am Entwurf – ist er vergeben, hängt WordPress beim
+  Veröffentlichen `-2` an.
+- **`terms`** (ab 1.0.0-alpha.11, optional): Taxonomie → IDs aus `taxonomies` des Status. Was es nicht gibt, nicht zum
+  `post_type` gehört oder der Benutzer nicht zuweisen darf, wird ohne Fehler ausgelassen; höchstens 20 je Taxonomie. Neue
+  Begriffe legt das Plugin nie an. Bleibt für einen Beitrag keine Kategorie übrig, setzt WordPress seine Standard-Kategorie.
 - **`revises`** (ab 1.0.0-alpha.7, optional): der Text ist für diesen bestehenden Beitrag (Recht `edit_post` darauf, sonst
   `403 ranksphere_forbidden`). Unveröffentlicht → der Text kommt in diesen Beitrag (Autor bleibt, der Inhalt davor wird
   WordPress-Revision). Veröffentlicht/geplant/privat → das Original bleibt unberührt; der Text wird ein eigener Entwurf
   desselben Typs mit `_ranksphere_revises` = Original, den der Autor im Editor mit „In Original übernehmen“ übernimmt.
-  Die Antwort trägt dann `post_id` des Entwurfs bzw. Originals.
+  Die Antwort trägt dann `post_id` des Entwurfs bzw. Originals. `slug`, `terms` und `excerpt` bleiben dabei unbeachtet.
 
 `post_types` (ab 1.0.0-alpha.5): öffentliche Typen mit Editor, die der Benutzer von RankSphere anlegen darf – auch
 eigene wie „Leistungen“, mit dem Namen der Website. RankSphere fragt damit beim ersten Senden eines Textes, als was er
@@ -182,7 +199,7 @@ Die Übersichtsseite und das Dashboard-Widget rendert der Server direkt, ohne ei
 | `POST /texts/{id}/notes` | (ab alpha.7) `{ "note": "kürzer", "by", "lang" }` → RankSphere überarbeitet die aktuelle Fassung mit dem Hinweis; `409` solange er schreibt; `422`/`429` wie beim Starten (Hinweise zählen zum selben Stundenlimit) |
 | `GET /texts/{id}/versions/{n}` | (ab alpha.7) eine Version: `number`, `label`, `by`, `score`, `created_at`, `html`, `seo_title`, `meta_description`, `questions` |
 | `POST /texts/{id}/restore` | (ab alpha.7) `{ "version": n, "by", "lang" }` → die Version wird wieder die aktuelle (ohne KI, selbst eine neue Version) → `{ "version": neue Nummer }`; `409` solange er schreibt, `404` ohne diese Version |
-| `GET /texts/{id}/draft?post_type=…` | Payload wie `POST /drafts` (Block-Markup, SEO-Felder, `revises` bei einem Text für einen bestehenden Beitrag); ein Text mit gespeichertem Beitragstyp behält ihn, einer für einen bestehenden Beitrag bekommt dessen Typ. Das Plugin legt den Entwurf mit dem aktuellen Benutzer als Autor an |
+| `GET /texts/{id}/draft?post_type=…` | Payload wie `POST /drafts` (Block-Markup, SEO-Felder, `slug`, ab alpha.11 auch `terms` und `excerpt` – mit denselben Regeln, geprüft mit den Rechten des aktuellen Benutzers; `revises` bei einem Text für einen bestehenden Beitrag); ein Text mit gespeichertem Beitragstyp behält ihn, einer für einen bestehenden Beitrag bekommt dessen Typ. Das Plugin legt den Entwurf mit dem aktuellen Benutzer als Autor an |
 | `POST /texts/{id}/pushed` | `{ "post_id", "edit_url", "post_type" }` – der Entwurf liegt in WordPress; `edit_url` nur http(s) auf der verbundenen Website, sonst `422` |
 | `POST /crawler-visits` | `{ "day": "2026-10-04", "visits": [ { "bot": "GPTBot", "path": "/", "hits": 12 } ] }` (M5) |
 | `POST /disconnect` | die Website hat die Verbindung getrennt: `{ "reason": "admin" \| "revoked" \| "user_deleted" }` (M1) |

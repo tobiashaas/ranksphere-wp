@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace RankSphere\Rest;
 
 use RankSphere\Content\Drafts;
+use RankSphere\Content\Taxonomies;
 use RankSphere\Security\RequestVerifier;
 use RankSphere\Seo\SeoFields;
 use RankSphere\Seo\SeoPlugins;
@@ -127,6 +128,11 @@ final class ContentController {
 					'content'       => $this->text_arg( 1, 500000 ),
 					'slug'          => array( 'required' => false ) + $this->text_arg( 0, 200 ),
 					'excerpt'       => array( 'required' => false ) + $this->text_arg( 0, 2000 ),
+					// Unknown taxonomies and ids are left out, never a 400 (Taxonomies).
+					'terms'         => array(
+						'required' => false,
+						'type'     => array( 'object', 'null' ),
+					),
 					'revises'       => array(
 						'required' => false,
 						'type'     => array( 'integer', 'null' ),
@@ -266,6 +272,7 @@ final class ContentController {
 			'content'       => $this->string_param( $request, 'content' ),
 			'slug'          => $this->string_param( $request, 'slug' ),
 			'excerpt'       => sanitize_textarea_field( $this->string_param( $request, 'excerpt' ) ),
+			'terms'         => Taxonomies::ids( $request->get_param( 'terms' ) ),
 		);
 		$revises = $request->get_param( 'revises' );
 

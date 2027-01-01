@@ -131,7 +131,7 @@ final class TextsTest extends RankSphereTestCase {
 		self::assertStringContainsString( 'data-ranksphere-type-fields="success_story" hidden', $html, 'facts of other kinds stay hidden' );
 		self::assertStringContainsString( 'name="required_success_story_quote"', $html );
 		self::assertStringContainsString( 'Heizung &lt;b&gt;tauschen&lt;/b&gt;', $html, 'escaped' );
-		self::assertMatchesRegularExpression( '/page=ranksphere-texts&(amp|#038);text=7/', $html );
+		self::assertMatchesRegularExpression( '/page=ranksphere-texts&(amp|#0?38);text=7/', $html );
 		self::assertStringContainsString( 'rs-pill-watch', $html );
 
 		$this->answers['/api/wordpress/v1/texts'] = array( 'blocked' => 'Für Texte braucht RankSphere einen KI-Zugang.' ) + self::overview();
@@ -180,6 +180,40 @@ final class TextsTest extends RankSphereTestCase {
 		$again = ( new Texts() )->save_draft( 7, 'page' );
 		self::assertIsArray( $again );
 		self::assertSame( $post->ID, $again['post_id'], 'the same draft' );
+	}
+
+	public function test_a_draft_saved_here_is_filed_with_slug_category_and_excerpt_once(): void {
+		$this->connect();
+		$this->as_role( 'author' );
+		$guide = self::factory()->category->create( array( 'name' => 'Ratgeber' ) );
+		$news  = self::factory()->category->create( array( 'name' => 'Aktuelles' ) );
+		self::assertIsInt( $guide );
+		self::assertIsInt( $news );
+		$this->answers['/api/wordpress/v1/texts/7/draft'] = array(
+			'post_type' => 'post',
+			'excerpt'   => 'Kurz gesagt.',
+			'terms'     => array( 'category' => array( $guide, 999999 ) ),
+		) + $this->answers['/api/wordpress/v1/texts/7/draft'];
+
+		$saved = ( new Texts() )->save_draft( 7, 'post' );
+		self::assertIsArray( $saved );
+		$post = get_post( $saved['post_id'] );
+		self::assertNotNull( $post );
+		self::assertSame( 'heizungswartung', $post->post_name );
+		self::assertSame( 'Kurz gesagt.', $post->post_excerpt );
+		self::assertSame( array( $guide ), wp_get_post_categories( $post->ID ) );
+
+		wp_update_post(
+			array(
+				'ID'            => $post->ID,
+				'post_name'     => 'eigene-adresse',
+				'post_category' => array( $news ),
+			)
+		);
+		self::assertIsArray( ( new Texts() )->save_draft( 7, 'post' ) );
+
+		self::assertSame( 'eigene-adresse', get_post_field( 'post_name', $post->ID ) );
+		self::assertSame( array( $news ), wp_get_post_categories( $post->ID ) );
 	}
 
 	public function test_nobody_overwrites_a_draft_they_may_not_edit(): void {
@@ -273,7 +307,7 @@ final class TextsTest extends RankSphereTestCase {
 		self::assertTrue( self::has_tag( $html, 'option', 'value="landing"', 'selected' ), 'a page presents a service' );
 		self::assertStringNotContainsString( 'target_page', $html, 'no address to type' );
 		self::assertStringContainsString( 'What to write about', $html );
-		self::assertMatchesRegularExpression( '/type=landing&(amp|#038);topic=heizung%20warten/', $html, 'an idea fills the form' );
+		self::assertMatchesRegularExpression( '/type=landing&(amp|#0?38);topic=heizung%20warten/', $html, 'an idea fills the form' );
 	}
 
 	public function test_only_posts_the_user_may_edit_are_offered(): void {

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace RankSphere\Rest;
 
+use RankSphere\Content\Taxonomies;
 use RankSphere\Content\Texts;
 use RankSphere\Connection\Connection;
 use RankSphere\Connection\ConnectionStore;
@@ -229,6 +230,7 @@ final class ConnectionController {
 			'abilities'      => function_exists( 'wp_register_ability' ),
 			'site_url'       => home_url( '/' ),
 			'post_types'     => self::post_types(),
+			'taxonomies'     => Taxonomies::reported( array_keys( Texts::post_types() ) ),
 			'indexnow'       => IndexNow::status(),
 		);
 	}

@@ -4,7 +4,7 @@ Tags: seo, content, ai visibility, drafts, search console
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.0-alpha.10
+Stable tag: 1.0.0-alpha.11
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ RankSphere analyses how a website is found in Google and in AI assistants such a
 
 = External service =
 
-This plugin is an interface to RankSphere (https://ranksphere.cloud), a service operated by the plugin's author. It sends nothing until an administrator connects the site under "RankSphere" in the admin and approves the connection. Once connected, RankSphere sends drafts and SEO fields to the site. To show the overview, the dashboard widget and the box on the edit screen, the site asks RankSphere for the project's figures – with the language of the logged-in user and, for the box, the address of the page being edited; answers are kept for ten minutes. When someone clicks "Create suggestion" in the box, the site sends RankSphere the page's address, its current SEO title and description and its text; when a suggestion is applied, the site tells RankSphere what changed and the name of the user who applied it. On RankSphere → Texts, the site sends what the user enters for a new text (post type, kind of text, topic, facts), the user's display name and language, answers to RankSphere's questions and notes on a text; for a rewrite also the chosen post's title, address and text, and with every new text the titles and addresses of the site's published pages (so links point only to pages that exist). It fetches the texts and ideas and, when someone saves one as a draft, tells RankSphere the draft's ID and edit address. When the connection ends in WordPress (you disconnect, the application password is revoked or the approving user is deleted), the site tells RankSphere so it stops using it; that message contains only the reason.
+This plugin is an interface to RankSphere (https://ranksphere.cloud), a service operated by the plugin's author. It sends nothing until an administrator connects the site under "RankSphere" in the admin and approves the connection. Once connected, RankSphere sends drafts and SEO fields to the site. It can ask the site for its address, the versions of WordPress, PHP and this plugin, the active SEO plugin, whether IndexNow is on, and the names of the post types and categories a draft can be filed under. To show the overview, the dashboard widget and the box on the edit screen, the site asks RankSphere for the project's figures – with the language of the logged-in user and, for the box, the address of the page being edited; answers are kept for ten minutes. When someone clicks "Create suggestion" in the box, the site sends RankSphere the page's address, its current SEO title and description and its text; when a suggestion is applied, the site tells RankSphere what changed and the name of the user who applied it. On RankSphere → Texts, the site sends what the user enters for a new text (post type, kind of text, topic, facts), the user's display name and language, answers to RankSphere's questions and notes on a text; for a rewrite also the chosen post's title, address and text, and with every new text the titles and addresses of the site's published pages (so links point only to pages that exist). It fetches the texts and ideas and, when someone saves one as a draft, tells RankSphere the draft's ID and edit address. When the connection ends in WordPress (you disconnect, the application password is revoked or the approving user is deleted), the site tells RankSphere so it stops using it; that message contains only the reason.
 
 Builds downloaded from ranksphere.cloud (not from WordPress.org) check ranksphere.cloud for updates, at most every six hours. The request contains the installed plugin version and the chosen release channel – not the site's address.
 
@@ -59,6 +59,10 @@ No. Texts arrive as drafts. Publishing is always done by a person in WordPress.
 Yoast SEO, Rank Math, SEOPress, All in One SEO, The SEO Framework and Slim SEO. Without an SEO plugin, RankSphere outputs title and description itself.
 
 == Changelog ==
+
+= 1.0.0-alpha.11 =
+* A text from RankSphere arrives already filed: with its category (or tags) and its excerpt, next to the address it already brought along. RankSphere picks only from categories that exist on your site and that you may assign – it never creates one.
+* What you change stays: when the text is sent again, its address, categories, author and your own excerpt are left as they are in WordPress. A rewrite of an existing post keeps that post's address and categories.
 
 = 1.0.0-alpha.10 =
 * New: report changed pages via IndexNow. Off until an administrator turns it on under RankSphere → Settings. When a public page is published, updated, moved, trashed or deleted, its address goes to Bing and the other search engines taking part in IndexNow – a minute later, in one request. If another plugin already sends IndexNow (Rank Math, SEOPress, Yoast SEO Premium, All in One SEO's add-on, IndexNow by Microsoft), RankSphere sends nothing.
