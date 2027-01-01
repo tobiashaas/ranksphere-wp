@@ -52,6 +52,9 @@ Schnittstelle in `docs/CONTRACT.md`, SEO-Plugins in `docs/SEO-PLUGINS.md`.
   freigegebene Application Password) und danach die Rechte des Benutzers. Nie nur dem Application Password vertrauen.
 - Nichts beim Laden der Datei ausführen; Hooks in `Plugin::boot()`, Admin-Code nur im Admin.
 - **Nie veröffentlichen:** Texte von RankSphere werden immer als Entwurf angelegt – serverseitig erzwungen.
+- **Ablage nur beim Anlegen:** Slug und Kategorien (`Content\Taxonomies`: nur vorhandene, zuweisbare Begriffe, nie neue) setzt
+  `Drafts` einmal; erneutes Senden lässt sie und den Autor, wie sie in WordPress stehen. Bestehende Beiträge nur mit
+  `wp_update_post()` schreiben – `wp_insert_post()` mit `ID` setzt Autor, Elternseite und Reihenfolge zurück.
 - **Keine Daten ohne Zustimmung** (Guideline 7): Vor dem Verbinden geht nichts an RankSphere; die Zählung der
   KI-Crawler speichert keine IP-Adressen oder anderen personenbezogenen Daten.
 - **Kein Dashboard-Hijacking** (Guideline 11): keine dauerhaften Hinweise, kein Upselling; die Übersicht bleibt auf

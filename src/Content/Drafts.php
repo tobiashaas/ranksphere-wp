@@ -21,6 +21,9 @@ use WP_Error;
  * separate draft linked to it (REVISES_META) that the author takes over in the editor
  * (Admin\ApplyRevision). An original that is not published yet gets the text itself – its content
  * before stays as WordPress revision (TextHistory).
+ *
+ * Slug, categories and author are set once, when the draft is created; sending the text again
+ * leaves them as they are in WordPress. A text for an existing post never brings its own.
  */
 final class Drafts {
 
@@ -46,8 +49,8 @@ final class Drafts {
 	/**
 	 * Creates or updates the draft.
 	 *
-	 * @param array{ranksphere_id: string, post_type: string, title: string, content: string, slug?: string, excerpt?: string, revises?: int} $draft The text.
-	 * @param array<string, string|bool|list<string>|null>                                                                                    $seo   Cleaned SEO fields.
+	 * @param array{ranksphere_id: string, post_type: string, title: string, content: string, slug?: string, excerpt?: string, terms?: array<string, list<int>>, revises?: int} $draft The text.
+	 * @param array<string, string|bool|list<string>|null>                                                                                                                      $seo   Cleaned SEO fields.
 	 *
 	 * @return array{post_id: int, created: bool, mode?: string, revises?: int}|WP_Error
 	 */
@@ -80,21 +83,31 @@ final class Drafts {
 			'post_status'  => 'draft',
 			'post_title'   => $draft['title'],
 			'post_content' => wp_kses_post( $draft['content'] ),
-			'post_excerpt' => $draft['excerpt'] ?? '',
 		);
 
-		if ( isset( $draft['slug'] ) && '' !== $draft['slug'] ) {
-			$postarr['post_name'] = sanitize_title( $draft['slug'] );
+		// An excerpt someone wrote in WordPress stays.
+		if ( null === $existing || '' === trim( $existing->post_excerpt ) ) {
+			$postarr['post_excerpt'] = $draft['excerpt'] ?? '';
 		}
 
 		if ( null !== $existing ) {
 			$postarr['ID'] = $existing->ID;
 		} else {
 			$postarr['post_author'] = get_current_user_id();
+
+			// Kept on the draft as it is; WordPress makes it unique when the post is published.
+			if ( isset( $draft['slug'] ) && '' !== $draft['slug'] ) {
+				$postarr['post_name'] = sanitize_title( $draft['slug'] );
+			}
+
+			$terms = Taxonomies::valid( $draft['post_type'], $draft['terms'] ?? array() );
+
+			if ( array() !== $terms ) {
+				$postarr['tax_input'] = $terms;
+			}
 		}
 
-		// wp_insert_post() expects slashed data.
-		$post_id = wp_insert_post( wp_slash( $postarr ), true );
+		$post_id = self::write( $postarr );
 
 		if ( $post_id instanceof WP_Error ) {
 			return new WP_Error( 'ranksphere_invalid_content', $post_id->get_error_message(), array( 'status' => 400 ) );
@@ -117,9 +130,9 @@ final class Drafts {
 	 * A text written for an existing post: into the original while it is unpublished, else into a
 	 * revision draft linked to it.
 	 *
-	 * @param \WP_Post|null                                                                                                                   $original The post the text is for.
-	 * @param array{ranksphere_id: string, post_type: string, title: string, content: string, slug?: string, excerpt?: string, revises?: int} $draft    The text.
-	 * @param array<string, string|bool|list<string>|null>                                                                                    $seo      Cleaned SEO fields.
+	 * @param \WP_Post|null                                                                                                                                                     $original The post the text is for.
+	 * @param array{ranksphere_id: string, post_type: string, title: string, content: string, slug?: string, excerpt?: string, terms?: array<string, list<int>>, revises?: int} $draft    The text.
+	 * @param array<string, string|bool|list<string>|null>                                                                                                                      $seo      Cleaned SEO fields.
 	 *
 	 * @return array{post_id: int, created: bool, mode: string, revises: int}|WP_Error
 	 */
@@ -185,7 +198,7 @@ final class Drafts {
 			$postarr['post_author'] = get_current_user_id();
 		}
 
-		$post_id = wp_insert_post( wp_slash( $postarr ), true );
+		$post_id = self::write( $postarr );
 
 		if ( $post_id instanceof WP_Error ) {
 			return new WP_Error( 'ranksphere_invalid_content', $post_id->get_error_message(), array( 'status' => 400 ) );
@@ -206,6 +219,17 @@ final class Drafts {
 			'mode'    => 'revision',
 			'revises' => $original->ID,
 		);
+	}
+
+	/**
+	 * Creates the post, or updates the one in `ID` – with wp_update_post(), which keeps everything
+	 * not named here (author, parent, order, password); wp_insert_post() would reset it.
+	 *
+	 * @param array{post_type: string, post_status: string, post_title: string, post_content: string, post_excerpt?: string, post_name?: string, post_author?: int, tax_input?: array<string, non-empty-list<int>>, ID?: int} $postarr The post's fields, not slashed.
+	 */
+	private static function write( array $postarr ): int|WP_Error {
+		// Both expect slashed data.
+		return isset( $postarr['ID'] ) ? wp_update_post( wp_slash( $postarr ), true ) : wp_insert_post( wp_slash( $postarr ), true );
 	}
 
 	/**

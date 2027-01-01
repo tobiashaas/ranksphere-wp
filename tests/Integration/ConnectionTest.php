@@ -11,6 +11,7 @@ namespace RankSphere\Tests\Integration;
 
 use RankSphere\Admin\SettingsPage;
 use RankSphere\Connection\ConnectionStore;
+use RankSphere\Content\Taxonomies;
 use RankSphere\Security\RequestVerifier;
 use RankSphere\Security\Signature;
 use RankSphere\Support\Options;
@@ -220,6 +221,135 @@ final class ConnectionTest extends RankSphereTestCase {
 		ob_start();
 		( new SettingsPage() )->render();
 		self::assertStringContainsString( 'disconnected from RankSphere', (string) ob_get_clean() );
+	}
+
+	public function test_the_status_lists_the_categories_a_text_can_be_filed_under(): void {
+		register_post_type(
+			'rs_service',
+			array(
+				'public'  => true,
+				'show_ui' => true,
+			)
+		);
+		register_taxonomy(
+			'rs_area',
+			array( 'rs_service', 'attachment' ),
+			array(
+				'hierarchical' => true,
+				'labels'       => array( 'singular_name' => 'Bereich' ),
+			)
+		);
+		register_taxonomy( 'rs_hidden', 'post', array( 'public' => false ) );
+		register_taxonomy( 'rs_no_ui', 'post', array( 'show_ui' => false ) );
+		register_taxonomy( 'rs_locked', 'post', array( 'capabilities' => array( 'assign_terms' => 'do_not_allow' ) ) );
+		register_taxonomy( 'rs_empty', 'post' );
+
+		$parent = self::new_term( 'Ratgeber & Tipps', 'category' );
+		$child  = self::new_term( 'Heizung', 'category', $parent );
+		$tag    = self::new_term( 'Wartung', 'post_tag' );
+		$area   = self::new_term( 'Technik', 'rs_area' );
+		array_map( static fn ( string $taxonomy ): int => self::new_term( 'X', $taxonomy ), array( 'rs_hidden', 'rs_no_ui', 'rs_locked', 'post_format' ) );
+		self::factory()->post->create( array( 'post_category' => array( $child ) ) );
+		$this->connect();
+
+		$taxonomies = $this->reported_taxonomies();
+		array_map( 'unregister_taxonomy', array( 'rs_area', 'rs_hidden', 'rs_no_ui', 'rs_locked', 'rs_empty' ) );
+		unregister_post_type( 'rs_service' );
+
+		self::assertSame( array( 'category', 'rs_area', 'post_tag' ), array_column( $taxonomies, 'name' ), 'category-like first, nothing hidden, locked or empty' );
+		self::assertSame( array( 'Category', 'Bereich', 'Tag' ), array_column( $taxonomies, 'label' ) );
+		self::assertSame( array( true, true, false ), array_column( $taxonomies, 'hierarchical' ) );
+		self::assertSame( array( array( 'post' ), array( 'rs_service' ), array( 'post' ) ), array_column( $taxonomies, 'post_types' ) );
+
+		$terms = array_column( $taxonomies, 'terms', 'name' );
+		self::assertSame(
+			array(
+				array(
+					'id'     => $area,
+					'name'   => 'Technik',
+					'parent' => 0,
+				),
+			),
+			$terms['rs_area']
+		);
+		self::assertSame( array( $tag ), array_column( $terms['post_tag'], 'id' ) );
+		self::assertSame(
+			array(
+				'id'     => $child,
+				'name'   => 'Heizung',
+				'parent' => $parent,
+			),
+			$terms['category'][0],
+			'the most used first'
+		);
+		self::assertContains( 'Ratgeber & Tipps', array_column( $terms['category'], 'name' ), 'plain text, not escaped' );
+	}
+
+	public function test_the_status_stays_small_on_sites_with_many_terms(): void {
+		$names = array_map( static fn ( int $i ): string => 'rs_tax_' . $i, range( 1, Taxonomies::MAX + 2 ) );
+
+		foreach ( $names as $name ) {
+			register_taxonomy( $name, 'post' );
+			self::new_term( 'X', $name );
+		}
+
+		for ( $i = 0; $i <= Taxonomies::MAX_TERMS; $i++ ) {
+			self::new_term( 'Kategorie ' . $i, 'category' );
+		}
+
+		$this->connect();
+		$taxonomies = $this->reported_taxonomies();
+		array_map( 'unregister_taxonomy', $names );
+
+		self::assertCount( Taxonomies::MAX, $taxonomies );
+		self::assertCount( Taxonomies::MAX_TERMS, array_column( $taxonomies, 'terms', 'name' )['category'] );
+	}
+
+	/**
+	 * `taxonomies` of GET /status.
+	 *
+	 * @return list<array{name: mixed, label: mixed, hierarchical: mixed, post_types: mixed, terms: list<array<mixed>>}>
+	 */
+	private function reported_taxonomies(): array {
+		$taxonomies = self::value( $this->dispatch( $this->sign( new WP_REST_Request( 'GET', '/ranksphere/v1/status' ) ) ), 'taxonomies' );
+		self::assertIsArray( $taxonomies );
+		$list = array();
+
+		foreach ( $taxonomies as $taxonomy ) {
+			self::assertIsArray( $taxonomy );
+			self::assertSame( array( 'name', 'label', 'hierarchical', 'post_types', 'terms' ), array_keys( $taxonomy ) );
+			self::assertIsArray( $taxonomy['terms'] );
+
+			$list[] = array(
+				'name'         => $taxonomy['name'],
+				'label'        => $taxonomy['label'],
+				'hierarchical' => $taxonomy['hierarchical'],
+				'post_types'   => $taxonomy['post_types'],
+				'terms'        => array_values( array_filter( $taxonomy['terms'], 'is_array' ) ),
+			);
+		}
+
+		return $list;
+	}
+
+	/**
+	 * A new term's id.
+	 *
+	 * @param string $name     Its name.
+	 * @param string $taxonomy Its taxonomy.
+	 * @param int    $under    Its parent.
+	 */
+	private static function new_term( string $name, string $taxonomy, int $under = 0 ): int {
+		$id = self::factory()->term->create(
+			array(
+				'name'     => $name,
+				'taxonomy' => $taxonomy,
+				'parent'   => $under,
+			)
+		);
+		self::assertIsInt( $id );
+
+		return $id;
 	}
 
 	/**

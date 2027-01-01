@@ -322,6 +322,8 @@ final class Texts {
 				'title'         => sanitize_text_field( Value::text( $payload, 'title' ) ),
 				'content'       => Value::text( $payload, 'content' ),
 				'slug'          => Value::text( $payload, 'slug' ),
+				'excerpt'       => sanitize_textarea_field( Value::text( $payload, 'excerpt' ) ),
+				'terms'         => Taxonomies::ids( Value::map( $payload, 'terms' ) ),
 			);
 			$revises = (int) ( Value::number( $payload, 'revises' ) ?? 0 );
 
