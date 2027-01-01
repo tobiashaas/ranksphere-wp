@@ -2,7 +2,7 @@
 Contributors: ranksphere
 Tags: seo, content, ai visibility, drafts, search console
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 1.0.0-alpha.11
 License: GPL-2.0-or-later
