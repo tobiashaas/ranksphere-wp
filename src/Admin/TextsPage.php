@@ -97,7 +97,8 @@ final class TextsPage {
 					'post_type' => array(
 						'type'     => 'string',
 						'required' => true,
-						'pattern'  => '^[a-z0-9_-]{1,20}$',
+						// Empty = of every type ("Automatic").
+						'pattern'  => '^[a-z0-9_-]{0,20}$',
 					),
 					'search'    => array(
 						'type'      => 'string',
@@ -111,13 +112,33 @@ final class TextsPage {
 	/**
 	 * Posts of a type the current user may edit, newest change first.
 	 *
-	 * @param string $post_type The post type (one the user may write, Texts::post_types()).
+	 * @param string $post_type The post type (one the user may write, Texts::post_types()), empty = of all of them.
 	 * @param string $search    Words in the title.
 	 *
 	 * @return list<array{id: int, title: string}>
 	 */
 	public static function editable_posts( string $post_type, string $search = '' ): array {
-		if ( ! array_key_exists( $post_type, Texts::post_types() ) ) {
+		$types = Texts::post_types();
+
+		if ( '' === $post_type ) {
+			$found = array();
+
+			// Type by type: who may edit others' posts differs between them.
+			foreach ( $types as $name => $label ) {
+				foreach ( self::editable_posts( $name, $search ) as $post ) {
+					$found[] = array(
+						'id'    => $post['id'],
+						'title' => $post['title'] . ' (' . $label . ')',
+					);
+				}
+			}
+
+			usort( $found, static fn ( array $a, array $b ): int => (int) get_post_modified_time( 'U', true, $b['id'] ) <=> (int) get_post_modified_time( 'U', true, $a['id'] ) );
+
+			return array_slice( $found, 0, self::POSTS );
+		}
+
+		if ( ! array_key_exists( $post_type, $types ) ) {
 			return array();
 		}
 
@@ -476,7 +497,7 @@ final class TextsPage {
 		$post_types = Texts::post_types();
 		$source     = $prefill['post'] > 0 ? get_post( $prefill['post'] ) : ( str_starts_with( $prefill['path'], '/' ) ? get_post( url_to_postid( home_url( $prefill['path'] ) ) ) : null );
 		$source     = $source instanceof \WP_Post && array_key_exists( $source->post_type, $post_types ) && current_user_can( 'edit_post', $source->ID ) ? $source : null;
-		$post_type  = null !== $source ? $source->post_type : ( array_key_exists( 'post', $post_types ) ? 'post' : (string) array_key_first( $post_types ) );
+		$post_type  = null !== $source ? $source->post_type : ( count( $post_types ) > 1 ? '' : (string) array_key_first( $post_types ) );
 		$keys       = array_map( static fn ( array $type ): string => Value::text( $type, 'key' ), $types );
 		$chosen     = in_array( $prefill['type'], $keys, true ) ? $prefill['type'] : self::default_kind( $post_type, $keys );
 		$options    = '';
@@ -500,7 +521,8 @@ final class TextsPage {
 			}
 		}
 
-		$type_options = '';
+		// Empty = RankSphere files the text itself once it is written (default_post_type).
+		$type_options = count( $post_types ) > 1 ? '<option value="" data-kind=""' . selected( '', $post_type, false ) . '>' . esc_html__( 'Automatic – RankSphere decides', 'ranksphere' ) . '</option>' : '';
 
 		foreach ( $post_types as $name => $label ) {
 			$type_options .= '<option value="' . esc_attr( $name ) . '" data-kind="' . esc_attr( self::default_kind( $name, $keys ) ) . '"' . selected( $name, $post_type, false ) . '>' . esc_html( $label ) . '</option>';
@@ -554,13 +576,13 @@ final class TextsPage {
 	/**
 	 * The kind of text a post type usually gets: pages present a service, posts answer a question.
 	 *
-	 * @param string   $post_type The post type.
+	 * @param string   $post_type The post type, empty = not decided yet.
 	 * @param string[] $keys      RankSphere's kinds of text.
 	 *
 	 * @phpstan-param list<string> $keys
 	 */
 	private static function default_kind( string $post_type, array $keys ): string {
-		$wanted = 'post' === $post_type ? 'guide' : 'landing';
+		$wanted = in_array( $post_type, array( '', 'post' ), true ) ? 'guide' : 'landing';
 
 		return in_array( $wanted, $keys, true ) ? $wanted : (string) ( $keys[0] ?? '' );
 	}

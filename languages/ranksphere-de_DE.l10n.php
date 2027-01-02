@@ -216,6 +216,7 @@ return array(
 		'Use'                                            => 'Übernehmen',
 		'– choose –'                                     => '– auswählen –',
 		'Post type'                                      => 'Beitragstyp',
+		'Automatic – RankSphere decides'                 => 'Automatisch – RankSphere entscheidet',
 		'What should RankSphere write?'                  => 'Was soll RankSphere schreiben?',
 		'Something new'                                  => 'Etwas Neues',
 		'A rewrite of an existing one'                   => 'Einen bestehenden Beitrag überarbeiten',
