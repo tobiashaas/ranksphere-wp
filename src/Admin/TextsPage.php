@@ -31,11 +31,16 @@ final class TextsPage {
 
 	public const ANSWER_ACTION = 'ranksphere_text_answer';
 
+	public const CHOOSE_ACTION = 'ranksphere_text_choose';
+
 	public const DRAFT_ACTION = 'ranksphere_text_draft';
 
 	public const NOTE_ACTION = 'ranksphere_text_note';
 
 	public const RESTORE_ACTION = 'ranksphere_text_restore';
+
+	/** Questions shown right away; the rest opens on click. */
+	private const QUESTIONS = 5;
 
 	/** Posts offered in the "existing post" list. */
 	private const POSTS = 30;
@@ -67,6 +72,7 @@ final class TextsPage {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_post_' . self::START_ACTION, array( $this, 'handle_start' ) );
 		add_action( 'admin_post_' . self::ANSWER_ACTION, array( $this, 'handle_answer' ) );
+		add_action( 'admin_post_' . self::CHOOSE_ACTION, array( $this, 'handle_choose' ) );
 		add_action( 'admin_post_' . self::DRAFT_ACTION, array( $this, 'handle_draft' ) );
 		add_action( 'admin_post_' . self::NOTE_ACTION, array( $this, 'handle_note' ) );
 		add_action( 'admin_post_' . self::RESTORE_ACTION, array( $this, 'handle_restore' ) );
@@ -335,6 +341,72 @@ final class TextsPage {
 			$result instanceof WP_Error ? self::error_text( $result ) : __( 'RankSphere writes the text again with your answers.', 'ranksphere' )
 		);
 		$this->redirect( self::url( $id ) );
+	}
+
+	/**
+	 * "Apply the answers" to the questions with choices.
+	 */
+	public function handle_choose(): void {
+		$this->guard( self::CHOOSE_ACTION );
+
+		$id      = (int) self::posted( 'text' );
+		$texts   = self::posted_map( 'texts' );
+		$choices = self::posted_map( 'choices' );
+
+		foreach ( $texts as $question => $answer ) {
+			// Typing is choosing – unless a ready answer was picked.
+			$choices[ $question ] ??= 'other';
+		}
+
+		$choices = array_filter( $choices, static fn ( string $choice, string $question ): bool => 'other' !== $choice || isset( $texts[ $question ] ), ARRAY_FILTER_USE_BOTH );
+
+		if ( array() === $choices ) {
+			$this->notice( 'watch', __( 'Choose an answer to at least one question.', 'ranksphere' ) );
+			$this->redirect( self::url( $id ) );
+		}
+
+		$result = $this->texts->choose( $id, $choices, array_intersect_key( $texts, array_filter( $choices, static fn ( string $choice ): bool => 'other' === $choice ) ) );
+
+		if ( $result instanceof WP_Error ) {
+			$this->notice( 'act', self::error_text( $result ) );
+			$this->redirect( self::url( $id ) );
+		}
+
+		$applied = (int) ( Value::number( $result, 'applied' ) ?? 0 );
+		$this->notice(
+			'good',
+			( Value::number( $result, 'writing' ) ?? 0.0 ) > 0
+				? __( 'RankSphere works your answers into the text.', 'ranksphere' )
+				: sprintf(
+					/* translators: %d: number of answers. */
+					_n( '%d answer is in the text.', '%d answers are in the text.', $applied, 'ranksphere' ),
+					$applied
+				)
+		);
+		$this->redirect( self::url( $id ) );
+	}
+
+	/**
+	 * A posted list of question id => text, without empty ones. Called after guard().
+	 *
+	 * @param string $key Field name.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function posted_map( string $key ): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() checked the nonce.
+		$raw    = isset( $_POST[ $key ] ) && is_array( $_POST[ $key ] ) ? map_deep( wp_unslash( $_POST[ $key ] ), 'sanitize_textarea_field' ) : array();
+		$values = array();
+
+		foreach ( $raw as $id => $value ) {
+			$id = (string) $id;
+
+			if ( 1 === preg_match( '/^[a-f0-9]{1,40}$/', $id ) && is_string( $value ) && '' !== trim( $value ) && count( $values ) < 80 ) {
+				$values[ $id ] = trim( $value );
+			}
+		}
+
+		return $values;
 	}
 
 	/**
@@ -677,9 +749,26 @@ final class TextsPage {
 		}
 
 		$questions = Value::texts( $text, 'questions' );
+		$points    = Value::maps( $text, 'points' );
+		$open      = array() !== $points || array() !== $questions;
 		$tiles     = '';
 
-		if ( array() !== $questions ) {
+		if ( array() !== $points ) {
+			$tiles .= Ui::tile(
+				__( 'Next step', 'ranksphere' ),
+				'question',
+				self::choice_form( $id, $points ),
+				array(
+					'span'  => 'full',
+					'tone'  => 'focus',
+					'title' => sprintf(
+						/* translators: %d: number of open questions. */
+						_n( '%d question for you', '%d questions for you', count( $points ), 'ranksphere' ),
+						count( $points )
+					),
+				)
+			);
+		} elseif ( array() !== $questions ) {
 			$tiles .= Ui::tile(
 				__( 'Next step', 'ranksphere' ),
 				'question',
@@ -699,9 +788,9 @@ final class TextsPage {
 		$tiles   .= Ui::tile( __( 'Text', 'ranksphere' ), 'file-text', '<div class="rs-prose">' . wp_kses_post( Value::text( $text, 'html' ) ) . '</div>', array( 'span' => 'wide' ) );
 		$versions = Value::maps( $text, 'versions' );
 		$tiles   .= '<div class="rs-span-side rs-stack">'
-			. Ui::tile( __( 'In WordPress', 'ranksphere' ), 'send', $this->draft_form( $id, $text, array() !== $questions ), array( 'span' => 'full' ) )
+			. Ui::tile( __( 'In WordPress', 'ranksphere' ), 'send', $this->draft_form( $id, $text, $open ), array( 'span' => 'full' ) )
 			. Ui::tile( __( 'Refine', 'ranksphere' ), 'pen-line', self::note_form( $id ), array( 'span' => 'full' ) )
-			. Ui::tile( __( 'Review', 'ranksphere' ), 'clipboard-check', self::review( Value::map( $text, 'review' ) ), array( 'span' => 'full' ) )
+			. Ui::tile( __( 'Review', 'ranksphere' ), 'clipboard-check', self::review( $id, $text, $open ), array( 'span' => 'full' ) )
 			. Ui::tile( __( 'Search result', 'ranksphere' ), 'search', self::snippet( $text ), array( 'span' => 'full' ) )
 			. ( count( $versions ) > 1 ? Ui::tile( __( 'Versions', 'ranksphere' ), 'refresh', self::version_list( $id, $versions ), array( 'span' => 'full' ) ) : '' )
 			. '</div>';
@@ -852,7 +941,66 @@ final class TextsPage {
 	}
 
 	/**
-	 * The open questions with a field each.
+	 * What only the company can say, each with its sentence and the possible answers.
+	 *
+	 * @param int                $id     RankSphere's id.
+	 * @param list<array<mixed>> $points The questions.
+	 */
+	private static function choice_form( int $id, array $points ): string {
+		$items = array_map( self::question( ... ), $points );
+		$more  = array_splice( $items, count( $items ) > self::QUESTIONS + 1 ? self::QUESTIONS : count( $items ) );
+
+		return '<p>' . esc_html__( 'Only you know what is true. The suggested answers are not facts: pick what applies to you. Leave open what you do not know.', 'ranksphere' ) . '</p>'
+			. '<form class="rs-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+			. '<input type="hidden" name="action" value="' . esc_attr( self::CHOOSE_ACTION ) . '">'
+			. '<input type="hidden" name="text" value="' . esc_attr( (string) $id ) . '">'
+			. wp_nonce_field( self::CHOOSE_ACTION, '_wpnonce', true, false )
+			. '<div class="rs-questions">' . implode( '', $items ) . '</div>'
+			. ( array() !== $more ? '<details class="rs-more"><summary>' . esc_html(
+				sprintf(
+					/* translators: %d: number of further questions. */
+					_n( '%d more question', '%d more questions', count( $more ), 'ranksphere' ),
+					count( $more )
+				)
+			) . '</summary><div class="rs-questions">' . implode( '', $more ) . '</div></details>' : '' )
+			. '<div class="rs-actions"><button type="submit" class="rs-button">' . esc_html__( 'Apply the answers', 'ranksphere' ) . '</button>'
+			. '<span class="rs-muted">' . esc_html__( 'Ready answers are in the text right away. What you write yourself is worked in by RankSphere\'s AI – that takes a few minutes and costs money via your AI access.', 'ranksphere' ) . '</span></div></form>';
+	}
+
+	/**
+	 * One question: what stands in the text, and the answers to pick from.
+	 *
+	 * @param array<mixed> $point The question.
+	 */
+	private static function question( array $point ): string {
+		$id        = Value::text( $point, 'id' );
+		$statement = Value::text( $point, 'statement' );
+		$choices   = Value::maps( $point, 'choices' );
+		// Nothing ready to pick first: the field is open right away.
+		$asks = 'other' === Value::text( $choices[0] ?? array(), 'choice' );
+		$html = '';
+
+		foreach ( $choices as $choice ) {
+			$value  = Value::text( $choice, 'choice' );
+			$label  = Value::text( $choice, 'label' );
+			$result = Value::text( $choice, 'result' );
+			$radio  = '<label class="rs-choice"><input type="radio" name="choices[' . esc_attr( $id ) . ']" value="' . esc_attr( $value ) . '"' . ( $asks && 'other' === $value ? ' checked' : '' ) . '><span>' . esc_html( $label )
+				. ( '' !== $result ? '<span class="rs-choice-result rs-muted">' . esc_html(
+					/* translators: %s: the sentence that then stands in the text. */
+					sprintf( __( 'The text will then say: "%s"', 'ranksphere' ), $result )
+				) . '</span>' : '' ) . '</span></label>';
+			$field = '<textarea class="rs-choice-own" name="texts[' . esc_attr( $id ) . ']" rows="2" maxlength="3000" aria-label="' . esc_attr( $label ) . '" placeholder="' . esc_attr__( 'Your answer in your own words', 'ranksphere' ) . '"></textarea>';
+			$html .= $radio . ( 'other' === $value ? $field : '' );
+		}
+
+		return '<fieldset class="rs-question"><legend>' . esc_html( Value::text( $point, 'question' ) ) . '</legend>'
+			. ( '' !== $statement ? '<blockquote>' . esc_html( $statement ) . '</blockquote>' : '' )
+			. '<p class="rs-muted">' . esc_html( Value::text( $point, 'why' ) ) . '</p>'
+			. '<div class="rs-field">' . $html . '</div></fieldset>';
+	}
+
+	/**
+	 * The open questions with a field each – from a RankSphere that sends no choices.
 	 *
 	 * @param int      $id        RankSphere's id.
 	 * @param string[] $questions The questions.
@@ -922,7 +1070,7 @@ final class TextsPage {
 			. '<input type="hidden" name="text" value="' . esc_attr( (string) $id ) . '">'
 			. wp_nonce_field( self::DRAFT_ACTION, '_wpnonce', true, false )
 			. $select
-			. '<div class="rs-actions"><button type="submit" class="rs-button' . ( null !== $post ? ' rs-button-outline' : '' ) . '">'
+			. '<div class="rs-actions"><button type="submit" class="rs-button' . ( null !== $post || $open_facts ? ' rs-button-outline' : '' ) . '">'
 			. esc_html( null !== $post ? __( 'Update draft', 'ranksphere' ) : __( 'Save as draft', 'ranksphere' ) ) . '</button>' . $edit . '</div></form>';
 	}
 
@@ -982,38 +1130,74 @@ final class TextsPage {
 			. '<input type="hidden" name="text" value="' . esc_attr( (string) $id ) . '">'
 			. '<input type="hidden" name="post_type" value="' . esc_attr( $source->post_type ) . '">'
 			. wp_nonce_field( self::DRAFT_ACTION, '_wpnonce', true, false )
-			. '<div class="rs-actions"><button type="submit" class="rs-button">' . esc_html( $label ) . '</button>' . $edit . '</div></form>';
+			. '<div class="rs-actions"><button type="submit" class="rs-button' . ( $open_facts ? ' rs-button-outline' : '' ) . '">' . esc_html( $label ) . '</button>' . $edit . '</div></form>';
 	}
 
 	/**
-	 * The review: score, passed or not, the points to fix.
+	 * The review: where the text stands, and RankSphere's notes on style and length – nobody has to
+	 * answer those, RankSphere can fix them itself.
 	 *
-	 * @param array<mixed>|null $review RankSphere's review.
+	 * @param int          $id   RankSphere's id.
+	 * @param array<mixed> $text The text.
+	 * @param bool         $open Whether questions are open.
 	 */
-	private static function review( ?array $review ): string {
+	private static function review( int $id, array $text, bool $open ): string {
+		$review = Value::map( $text, 'review' );
+
 		if ( null === $review ) {
 			return '<p class="rs-muted">' . esc_html__( 'No review yet.', 'ranksphere' ) . '</p>';
 		}
 
-		$passed = true === ( $review['passed'] ?? null );
-		$html   = '<div class="rs-score"><span class="rs-figure">' . esc_html( number_format_i18n( Value::number( $review, 'score' ) ?? 0.0 ) ) . '</span><span class="rs-muted">/ 100</span></div>'
-			. Ui::verdict( $passed ? 'good' : 'watch', $passed ? __( 'Passed RankSphere\'s review.', 'ranksphere' ) : __( 'Not passed yet – see the points below.', 'ranksphere' ) );
-		$items  = '';
+		$blocked = true === ( $text['blocked'] ?? null );
+		$score   = number_format_i18n( Value::number( $review, 'score' ) ?? 0.0 );
+		$html    = Ui::verdict(
+			$open || $blocked ? 'watch' : 'good',
+			match ( true ) {
+				$open    => __( 'Answer the questions first.', 'ranksphere' ),
+				$blocked => __( 'Something still needs fixing.', 'ranksphere' ),
+				default  => __( 'No open questions.', 'ranksphere' ),
+			}
+		) . '<p class="rs-muted">' . esc_html(
+			true === ( $review['answered'] ?? null )
+				/* translators: %s: score. */
+				? sprintf( __( 'Review before your answers: %s out of 100', 'ranksphere' ), $score )
+				/* translators: %s: score. */
+				: sprintf( __( 'Review: %s out of 100', 'ranksphere' ), $score )
+		) . '</p>';
+		$items = '';
+		$count = 0;
 
-		foreach ( array_slice( Value::maps( $review, 'issues' ), 0, 6 ) as $issue ) {
-			$priority = Value::text( $issue, 'priority' );
-			$items   .= '<li><div class="rs-list-main"><span class="rs-meta">' . Ui::pill(
-				$priority,
-				match ( $priority ) {
-				'P0' => 'act',
-				'P1' => 'watch',
-				default => 'neutral',
-				}
-			) . '</span><span>' . esc_html( Value::text( $issue, 'problem' ) ) . '</span>'
-				. ( '' !== Value::text( $issue, 'fix' ) ? '<span class="rs-muted rs-small">' . esc_html( Value::text( $issue, 'fix' ) ) . '</span>' : '' ) . '</div></li>';
+		foreach ( Value::maps( $review, 'issues' ) as $issue ) {
+			if ( true === ( $issue['asked'] ?? null ) ) {
+				continue;
+			}
+
+			++$count;
+			$items .= '<li><div class="rs-list-main"><span>' . esc_html( Value::text( $issue, 'problem' ) ) . '</span>'
+				. ( '' !== Value::text( $issue, 'fix' ) ? '<span class="rs-muted">' . esc_html( Value::text( $issue, 'fix' ) ) . '</span>' : '' ) . '</div></li>';
 		}
 
-		return $html . ( '' !== $items ? '<ul class="rs-list">' . $items . '</ul>' : '' );
+		if ( 0 === $count ) {
+			return $html;
+		}
+
+		$note = Value::text( $text, 'polish_note' );
+
+		return $html . '<details class="rs-more"' . ( $blocked ? ' open' : '' ) . '><summary>' . esc_html(
+			$blocked ? __( 'What to fix', 'ranksphere' ) : sprintf(
+				/* translators: %d: number of notes. */
+				_n( 'Polish: %d note on style and length', 'Polish: %d notes on style and length', $count, 'ranksphere' ),
+				$count
+			)
+		) . '</summary><ul class="rs-list">' . $items . '</ul>'
+			. ( '' !== $note ? '<form class="rs-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+				. '<input type="hidden" name="action" value="' . esc_attr( self::NOTE_ACTION ) . '">'
+				. '<input type="hidden" name="text" value="' . esc_attr( (string) $id ) . '">'
+				. '<textarea name="note" hidden>' . esc_textarea( $note ) . '</textarea>'
+				. wp_nonce_field( self::NOTE_ACTION, '_wpnonce', true, false )
+				. '<div class="rs-actions"><button type="submit" class="rs-button rs-button-outline">' . esc_html__( 'Let RankSphere fix this', 'ranksphere' ) . '</button>'
+				. '<span class="rs-muted">' . esc_html__( 'Costs money via your AI access.', 'ranksphere' ) . '</span></div></form>' : '' )
+			. '</details>';
 	}
 
 	/**

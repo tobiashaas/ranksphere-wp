@@ -4,7 +4,7 @@ Tags: seo, content, ai visibility, drafts, search console
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.0-alpha.12
+Stable tag: 1.0.0-alpha.13
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,10 @@ No. Texts arrive as drafts. Publishing is always done by a person in WordPress.
 Yoast SEO, Rank Math, SEOPress, All in One SEO, The SEO Framework and Slim SEO. Without an SEO plugin, RankSphere outputs title and description itself.
 
 == Changelog ==
+
+= 1.0.0-alpha.13 =
+* What RankSphere cannot know about a text now comes as a question with answers to pick from – next to the sentence it is about. A ready answer is in the text right away; only what you write yourself goes to the AI.
+* Notes on style and length no longer stand between the questions. RankSphere can fix them itself, on click.
 
 = 1.0.0-alpha.12 =
 * New texts are filed automatically: "Automatic" is the preselected post type under RankSphere → Texts. RankSphere picks the type that fits (also your own, like "Services") once the text is written, together with its category. Before saving the draft you can still change the type, or choose one right at the start.
