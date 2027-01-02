@@ -209,7 +209,9 @@ final class TextsTest extends RankSphereTestCase {
 		$html = $this->render( 7 );
 
 		self::assertStringContainsString( 'Muss man die Rückgabe anmelden?', $html );
-		self::assertStringContainsString( 'name="choices[a1b2]" type="radio" value="option:0"', $html );
+		// WordPress versions order the attributes differently.
+		self::assertSame( 3, substr_count( $html, 'name="choices[a1b2]"' ) );
+		self::assertStringContainsString( 'value="option:0"', $html );
 		self::assertStringContainsString( 'Ja. Meldet sie an.', $html );
 		self::assertStringContainsString( 'name="texts[a1b2]"', $html );
 		self::assertStringNotContainsString( '<script>alert(2)', $html );
