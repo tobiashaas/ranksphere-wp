@@ -310,6 +310,53 @@ final class TextsTest extends RankSphereTestCase {
 		self::assertMatchesRegularExpression( '/type=landing&(amp|#0?38);topic=heizung%20warten/', $html, 'an idea fills the form' );
 	}
 
+	public function test_the_post_type_is_left_to_ranksphere_unless_someone_chooses(): void {
+		$this->connect();
+		$this->as_role( 'editor' );
+
+		$html = $this->render( 0 );
+
+		self::assertTrue( self::has_tag( $html, 'option', 'value=""', 'data-kind=""', 'selected' ), 'Automatic is preselected' );
+		self::assertFalse( self::has_tag( $html, 'option', 'value="post"', 'selected' ) );
+		self::assertTrue( self::has_tag( $html, 'option', 'value="guide"', 'selected' ), 'the kind of text stays as before' );
+
+		( new Texts() )->start(
+			array(
+				'type'      => 'guide',
+				'topic'     => 'Zählerstand ablesen',
+				'post_type' => '',
+			)
+		);
+
+		$sent = array_values( array_filter( $this->asked, static fn ( array $request ): bool => 'POST' === $request['method'] && '/api/wordpress/v1/texts' === $request['path'] ) );
+
+		self::assertCount( 1, $sent );
+		self::assertArrayNotHasKey( 'post_type', $sent[0]['body'], 'no type = RankSphere decides' );
+	}
+
+	public function test_automatic_offers_existing_posts_of_every_type(): void {
+		$this->connect();
+		$this->as_role( 'editor' );
+		$ids = array();
+
+		foreach ( array( 'post', 'page' ) as $type ) {
+			$id = self::factory()->post->create(
+				array(
+					'post_type'   => $type,
+					'post_status' => 'publish',
+					'post_title'  => 'Wartung ' . $type,
+				)
+			);
+			self::assertIsInt( $id );
+			$ids[] = $id;
+		}
+
+		$titles = array_column( TextsPage::editable_posts( '', 'Wartung' ), 'title', 'id' );
+
+		self::assertEqualsCanonicalizing( $ids, array_keys( $titles ) );
+		self::assertSame( 'Wartung page (Page)', $titles[ $ids[1] ], 'the type tells them apart' );
+	}
+
 	public function test_only_posts_the_user_may_edit_are_offered(): void {
 		$this->connect();
 		$other = self::factory()->post->create(
