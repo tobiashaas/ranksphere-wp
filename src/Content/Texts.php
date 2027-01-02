@@ -279,6 +279,22 @@ final class Texts {
 	}
 
 	/**
+	 * The choices made for the questions on a text. Ready ones are in the text right away, answers
+	 * in own words are worked in by RankSphere's AI.
+	 *
+	 * @param int                   $id      RankSphere's id.
+	 * @param array<string, string> $choices Question id => confirm, drop, option:N or other.
+	 * @param array<string, string> $texts   Question id => answer in own words.
+	 *
+	 * @return array<mixed>|WP_Error
+	 */
+	public function choose( int $id, array $choices, array $texts ): array|WP_Error {
+		$data = array( 'choices' => $choices ) + ( array() !== $texts ? array( 'texts' => $texts ) : array() );
+
+		return $this->client()?->send( '/texts/' . $id . '/choices', $data + self::by() ) ?? self::not_connected();
+	}
+
+	/**
 	 * Saves the text as WordPress draft (the current user as author) and tells RankSphere. A text
 	 * for an existing post goes into that post while it is unpublished, else into a revision
 	 * draft linked to it (Drafts).

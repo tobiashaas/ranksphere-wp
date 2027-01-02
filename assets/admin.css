@@ -474,6 +474,87 @@
 	margin-top: auto !important;
 }
 
+.rs-actions > .rs-muted {
+	flex: 1 1 240px;
+}
+
+/* Questions on a text: the sentence it is about, then the answers to pick from. */
+.rs-questions {
+	display: flex;
+	flex-direction: column;
+}
+
+.rs-question {
+	min-width: 0;
+	margin: 0;
+	padding: 16px 0;
+	border: 0;
+	border-top: 1px solid var(--rs-border);
+}
+
+.rs-question legend {
+	float: left;
+	width: 100%;
+	margin-bottom: 8px;
+	padding: 0;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.rs-question legend + * {
+	clear: both;
+}
+
+.rs-question blockquote {
+	margin: 0 0 8px;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: var(--rs-muted-surface);
+	overflow-wrap: anywhere;
+}
+
+.rs-question p {
+	margin: 0 0 8px;
+}
+
+.ranksphere .rs-field label.rs-choice {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 4px 0;
+	font-weight: 400;
+}
+
+.ranksphere .rs-choice input[type="radio"] {
+	flex: none;
+	margin: 2px 0 0;
+}
+
+.rs-choice-result {
+	display: block;
+}
+
+/* WordPress draws larger radio buttons on small screens. */
+@media (max-width: 782px) {
+	.rs-choice > span {
+		padding-top: 5px;
+	}
+}
+
+/* Only the picked answer shows what it does; the field belongs to "Something else". */
+@supports selector(:has(*)) {
+	.rs-choice:not(:has(input:checked)) .rs-choice-result,
+	.rs-question:not(:has(input[value="other"]:checked)) .rs-choice-own {
+		display: none;
+	}
+}
+
+.rs-more > summary {
+	padding: 8px 0;
+	cursor: pointer;
+	font-weight: 500;
+}
+
 /* Lists inside a panel. */
 .rs-list {
 	margin: 0;

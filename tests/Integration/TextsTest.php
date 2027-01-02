@@ -158,6 +158,78 @@ final class TextsTest extends RankSphereTestCase {
 		self::assertStringContainsString( 'data-ranksphere-refresh', $this->render( 7 ) );
 	}
 
+	public function test_questions_come_with_their_sentence_and_answers_to_pick_from(): void {
+		$this->connect();
+		$this->as_role( 'editor' );
+		$this->answers['/api/wordpress/v1/texts/7'] = array(
+			'review'      => array(
+				'score'  => 84,
+				'passed' => false,
+				'issues' => array(
+					array(
+						'priority' => 'P1',
+						'problem'  => 'Der Termin fehlt.',
+						'fix'      => null,
+					),
+					array(
+						'priority' => 'P0',
+						'problem'  => 'Nicht belegt: kostenlos',
+						'fix'      => null,
+						'asked'    => true,
+					),
+				),
+			),
+			'polish_note' => 'Kürzer bitte.',
+			'points'      => array(
+				array(
+					'id'        => 'a1b2',
+					'kind'      => 'claim',
+					'question'  => 'Muss man die Rückgabe anmelden?',
+					'why'       => 'Das steht nirgends.',
+					'statement' => 'Nein. <script>alert(2)</script>',
+					'choices'   => array(
+						array(
+							'choice' => 'confirm',
+							'label'  => 'Stimmt so',
+						),
+						array(
+							'choice' => 'option:0',
+							'label'  => 'Ja, anmelden',
+							'result' => 'Ja. Meldet sie an.',
+						),
+						array(
+							'choice' => 'other',
+							'label'  => 'Sonstiges',
+						),
+					),
+				),
+			),
+		) + self::written();
+
+		$html = $this->render( 7 );
+
+		self::assertStringContainsString( 'Muss man die Rückgabe anmelden?', $html );
+		self::assertStringContainsString( 'name="choices[a1b2]" type="radio" value="option:0"', $html );
+		self::assertStringContainsString( 'Ja. Meldet sie an.', $html );
+		self::assertStringContainsString( 'name="texts[a1b2]"', $html );
+		self::assertStringNotContainsString( '<script>alert(2)', $html );
+		self::assertStringNotContainsString( 'Nicht belegt: kostenlos', $html, 'asked above, not listed again' );
+		self::assertStringContainsString( 'Der Termin fehlt.', $html );
+		self::assertStringContainsString( 'Kürzer bitte.', $html );
+		self::assertSame( 1, preg_match_all( '/class="rs-button"/', $html ), 'one main button: the answers' );
+
+		$this->answers['/api/wordpress/v1/texts/7/choices'] = array(
+			'applied' => 1,
+			'writing' => 0,
+		);
+		( new Texts() )->choose( 7, array( 'a1b2' => 'option:0' ), array() );
+		$sent = end( $this->asked );
+		self::assertIsArray( $sent );
+		self::assertSame( '/api/wordpress/v1/texts/7/choices', $sent['path'] );
+		self::assertSame( array( 'a1b2' => 'option:0' ), $sent['body']['choices'] ?? null );
+		self::assertArrayNotHasKey( 'texts', $sent['body'] );
+	}
+
 	public function test_saving_creates_the_draft_with_the_current_author_and_tells_ranksphere(): void {
 		$this->connect();
 		$editor = $this->as_role( 'editor' );
